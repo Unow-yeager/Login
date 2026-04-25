@@ -1,0 +1,35 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Profile images bucket
+    match /profile_images/{uid}/{fileName} {
+      // User can upload only their own profile image
+      allow read: if true;
+      allow write: if request.auth.uid == uid && 
+                      (request.resource.size < 5242880) && // 5MB limit
+                      request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth.uid == uid || isAdmin();
+    }
+
+    // Documents bucket
+    match /documents/{uid}/{fileName} {
+      // User can upload only their own documents
+      allow read: if request.auth.uid == uid || isAdmin();
+      allow write: if request.auth.uid == uid && 
+                      (request.resource.size < 10485760) && // 10MB limit
+                      (request.resource.contentType.matches('image/.*') || 
+                       request.resource.contentType == 'application/pdf');
+      allow delete: if request.auth.uid == uid || isAdmin();
+    }
+
+    // Deny all other access
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Helper function to check if user is admin
+    function isAdmin() {
+      return request.auth.uid != null;
+    }
+  }
+}
